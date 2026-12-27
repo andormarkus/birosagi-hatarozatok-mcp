@@ -4,10 +4,14 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: ["v*"]
 
 permissions:
   contents: read
+
+# One run at a time per branch, none dropped, so each merge gets its own version.
+concurrency:
+  group: ci-${{ github.ref }}
+  queue: max # newer than actionlint knows
 
 env:
   IMAGE: ghcr.io/andormarkus/birosagi-hatarozatok-mcp
@@ -21,10 +25,24 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+      - run: .github/next-version.test.sh
 
-  build:
+  version:
     if: github.event_name == 'push'
     needs: check
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      latest: ${{ steps.next.outputs.latest }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: next
+        run: .github/next-version.sh >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
     permissions:
       contents: read
       packages: write
@@ -53,6 +71,7 @@ jobs:
         with:
           context: .
           platforms: linux/${{ matrix.arch }}
+          build-args: APP_VERSION=${{ needs.version.outputs.version }}
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ matrix.arch }}
@@ -68,11 +87,14 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  merge:
-    needs: build
+  release:
+    needs: [version, build]
     runs-on: ubuntu-24.04
     permissions:
+      contents: write
       packages: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -90,12 +112,23 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ env.VERSION }}
+            type=raw,value=latest,enable=${{ needs.version.outputs.latest }}
             type=sha,format=long,prefix=
-            type=semver,pattern={{version}}
+          flavor: latest=false
+      # Before the image is tagged, so that a later run can't take the same version.
+      - name: Create the git tag and release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          LATEST: ${{ needs.version.outputs.latest }}
+        run: |
+          gh release view "v$VERSION" >/dev/null 2>&1 ||
+            gh release create "v$VERSION" --target "$GITHUB_SHA" --generate-notes --latest="$LATEST"
       - name: Publish the multi-platform image
         working-directory: digests
         run: |
+          # shellcheck disable=SC2046
           docker buildx imagetools create \
             $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
             $(printf "$IMAGE@sha256:%s " *)
