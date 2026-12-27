@@ -105,9 +105,10 @@ several wordings for "find all" questions and say that the list may be incomplet
 | `filter` | enum | `court`, `case_type`, `subject`, `law`, `authority`, `outcome`, `case_law` |
 | `query` | string | Part of the value; case and accents don't matter |
 | `parent` | string | `subject` only: list what is directly under this path |
+| `page` | integer | Default 1. Every page holds 25 values |
 
-Result: up to 30 `values`, `total_matches`, and for subjects `has_children`. `subject` without a query returns the 75 top-level
-subjects.
+Result: `values`, `total_matches`, `page`, `has_more`, and for subjects `has_children`. `subject` without a query lists the 75
+top-level subjects, on three pages.
 
 ### PDFs
 
@@ -125,8 +126,9 @@ No lookup call is needed. With `court: "Budapest"`, the error lists the matching
 
 ## Inside the server
 
-- **Values:** loaded from the search page at start, refreshed daily, last good copy kept on disk. A refresh that comes back
-  empty or much smaller is rejected and logged. The site being down never stops the server from starting.
+- **Values:** loaded from the search page at start, refreshed daily, last good copy kept on disk. A refresh with
+  an empty list, or with a long list that got much smaller, is rejected and logged. The site being down never stops the
+  server from starting, and only calls that use these values wait for the first load.
 - **Answer cache:** site answers are kept in memory for 10 minutes (200 at most), so paging a merged search is
   consistent and repeats no request.
 - **Log:** one line per tool call on stderr: tool, arguments, total or error, duration.
@@ -135,8 +137,12 @@ No lookup call is needed. With `court: "Budapest"`, the error lists the matching
   inside a list when sections are cited too), and an entry that can't be split is kept whole as the title.
 - **Laws:** the abbreviation or title is matched to the site's 268 common laws, and any other citation is built from its text
   (`2013.v.törvény.6:519.§*`). The site ignores the section when a law's internal ID is sent, so a section always uses the text form.
-  An ambiguous name is an error with both options: `Ptké` is two laws.
-- **Page size:** fixed at 25 (the site allows up to 100), so each page is one request. A setting of the server, not a tool parameter.
+  An ambiguous name is an error with both options: `Ptké` is two laws. A section may hold its paragraph
+  (`6:519. § (1)`); one that can't be read is an error, because the site would answer 0 hits.
+- **Constitution:** the site files one article both as `alaptörvény.ix.1` and `alaptörvény.ix.cikk.1`, so the text form is
+  `alaptörvény.ix.*1`. A whole article is `alaptörvény.i.*`: `alaptörvény.i*` would also find II, III, IV and IX.
+- **Page size:** 25 in every tool, so that answers stay within what MCP clients accept. Fixed in the code: neither a setting nor
+  a tool parameter. A merged search reads up to 100 hits per wording from the site to rank them, and still answers with 25.
 - **Requests:** typed, so an unknown field can't be sent. One at a time with a short pause, a timeout and one retry.
 - **Cleaning:** `</br>`, `<strong>`, `Ⓝ` and line breaks are removed from results.
 

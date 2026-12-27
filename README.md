@@ -80,9 +80,7 @@ Környezeti változók; a Claude konfigurációjában `"-e", "NÉV=érték"` for
 
 | Változó | Alapérték | Jelentés |
 |---|---|---|
-| `PAGE_SIZE` | `25` | Találatok száma oldalanként (legfeljebb 100) |
 | `ANY_OF_MAX` | `10` | Egy keresésben megadható megfogalmazások száma |
-| `LOOKUP_LIMIT` | `30` | Szűrőértékek keresésekor visszaadott elemek |
 | `SUGGESTION_LIMIT` | `5` | Javaslatok száma hibás érték esetén |
 | `REQUEST_PAUSE_MS` | `1000` | Szünet a forrásoldalnak küldött kérések között |
 | `REQUEST_TIMEOUT_SECS` | `90` | Egy kérés időkorlátja |

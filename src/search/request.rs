@@ -1,13 +1,14 @@
 //! Builds the site's search body from the tool parameters, checking every value.
 
-use crate::catalog::{Catalog, CatalogStore, matching};
+use crate::catalog::{Catalog, NOT_LOADED, matching};
 use crate::config::Settings;
+use crate::paging::{self, PAGE_SIZE};
 use crate::search::law::SiteLaw;
 use crate::search::params::{Category, Division, LegalArea, RulingType, SearchParams, TextIn};
 use anyhow::{Context, bail, ensure};
 use regex::Regex;
 use serde::Serialize;
-use std::sync::{Arc, LazyLock};
+use std::sync::LazyLock;
 
 const FIRST_YEAR: u16 = 1988;
 /// The site can't page past this hit.
@@ -120,46 +121,37 @@ pub struct SearchRequest {
 impl SearchRequest {
     pub fn build(
         params: &SearchParams,
-        catalog: &CatalogStore,
+        catalog: Option<&Catalog>,
         settings: &Settings,
     ) -> anyhow::Result<Self> {
         let text = Words::new(params, TextIn::FullText)?;
         let principle = Words::new(params, TextIn::Principle)?;
         let case_number = Self::case_number(params)?;
         Self::check_years(params)?;
-        let page = params.page.unwrap_or(1);
-        ensure!(page >= 1, "`page` starts at 1.");
-        let start = (page - 1).saturating_mul(settings.page_size);
+        let page = paging::number(params.page)?;
+        let start = paging::start(page);
         ensure!(
             start < HIT_LIMIT,
             "Only the first {HIT_LIMIT} hits can be fetched. Narrow the search by year, court or \
              law section instead of going to page {page}."
         );
 
-        let court = Self::filled(&params.court);
-        let case_type = Self::filled(&params.case_type);
-        let subject = Self::filled(&params.subject);
-        let needs_catalog =
-            court.is_some() || case_type.is_some() || subject.is_some() || !params.laws.is_empty();
-        let loaded: Option<Arc<Catalog>> = if needs_catalog {
-            Some(catalog.get()?)
-        } else {
-            catalog.get().ok()
+        let strict = |raw: &Option<String>, name: &str, list: fn(&Catalog) -> &Vec<String>| {
+            Self::strict(catalog, raw, name, list, settings)
         };
-        let strict = |wanted: Option<String>, name: &str, list: fn(&Catalog) -> &Vec<String>| {
-            Self::strict(loaded.as_deref(), wanted, name, list, settings)
+        let suggested = |raw: &Option<String>, list: fn(&Catalog) -> &Vec<String>| {
+            Self::suggested(catalog.map(list), raw)
         };
-        let suggested = |value: &Option<String>, list: fn(&Catalog) -> &Vec<String>| {
-            Self::suggested(loaded.as_deref().map(list), value)
+        let law_reference = |law| {
+            catalog
+                .context(NOT_LOADED)?
+                .law_reference(law, settings.suggestion_limit)
         };
-        let jogszabaly_helyek = match &loaded {
-            Some(catalog) => params
-                .laws
-                .iter()
-                .map(|law| catalog.law_reference(law, settings.suggestion_limit))
-                .collect::<anyhow::Result<_>>()?,
-            None => Vec::new(),
-        };
+        let jogszabaly_helyek = params
+            .laws
+            .iter()
+            .map(law_reference)
+            .collect::<anyhow::Result<_>>()?;
         let note = Self::filled(&params.non_citable_note);
         // A case number names one ruling, so a "not citable" mark must not hide it.
         let all = params.include_non_citable || case_number.is_some() || note.is_some();
@@ -174,15 +166,15 @@ impl SearchRequest {
             rezume_szavak: principle.list,
             rezume_szo_operatorok: principle.operators,
             azonosito: case_number,
-            meghozo_birosag: strict(court, "court", |c| &c.courts)?,
+            meghozo_birosag: strict(&params.court, "court", |c| &c.courts)?,
             meghozatal_ideje_tol: params.year_from.map(|year| year.to_string()),
             meghozatal_ideje_ig: params.year_to.map(|year| year.to_string()),
             jog_terulet: params.legal_area,
             kollegium: params.division,
             hatarozat_fajta: params.ruling_type,
             hatarozat_tipus: params.category,
-            ugycsoport: strict(case_type, "case_type", |c| &c.case_types)?,
-            hierarchikus_pertargy: strict(subject, "subject", |c| &c.subjects)?,
+            ugycsoport: strict(&params.case_type, "case_type", |c| &c.case_types)?,
+            hierarchikus_pertargy: strict(&params.subject, "subject", |c| &c.subjects)?,
             jogszabaly_helyek,
             erintett_kozigazgatsai_szerv: suggested(&params.authority, |c| &c.authorities),
             befejezes_mod: suggested(&params.outcome, |c| &c.outcomes),
@@ -194,32 +186,24 @@ impl SearchRequest {
             nem_hivatkozhato: if all { "igen" } else { "nem" },
             nem_hivatkozhato_szoveg: note,
             rendezes: params.sort.site_value(),
-            result_count: settings.page_size,
+            result_count: PAGE_SIZE,
             result_start_index: start,
         })
     }
 
     fn filled(value: &Option<String>) -> Option<String> {
-        let value = value.as_deref()?.trim();
-        (!value.is_empty()).then(|| value.to_string())
+        matching::filled(value).map(String::from)
     }
 
     /// The given spelling if the site has it, else the first that folds to it, else as written.
     fn suggested(values: Option<&Vec<String>>, raw: &Option<String>) -> Option<String> {
-        let wanted = Self::filled(raw)?;
-        let Some(values) = values else {
-            return Some(wanted);
-        };
-        let exact = values
-            .iter()
-            .find(|value| Some(*value) == raw.as_ref())
-            .or_else(|| values.iter().find(|value| **value == wanted));
-        Some(match exact {
-            Some(value) => value.clone(),
-            None => matching::spellings(values, &wanted)
-                .first()
-                .map_or(wanted.clone(), |value| value.to_string()),
-        })
+        let wanted = matching::filled(raw)?;
+        let found = values.map_or_else(Vec::new, |values| matching::spellings(values, wanted));
+        let exact = [raw.as_deref()?, wanted]
+            .into_iter()
+            .find(|value| found.contains(value));
+        let value = exact.or(found.first().copied()).unwrap_or(wanted);
+        Some(value.to_string())
     }
 
     fn case_number(params: &SearchParams) -> anyhow::Result<Option<String>> {
@@ -254,19 +238,19 @@ impl SearchRequest {
     /// A drop-down value in the site's spelling: the site answers a wrong one with 0 hits.
     fn strict(
         catalog: Option<&Catalog>,
-        wanted: Option<String>,
+        raw: &Option<String>,
         name: &str,
         list: fn(&Catalog) -> &Vec<String>,
         settings: &Settings,
     ) -> anyhow::Result<Option<String>> {
-        let Some(wanted) = wanted else {
+        let Some(wanted) = matching::filled(raw) else {
             return Ok(None);
         };
-        let values = list(catalog.context("filter values not loaded")?);
-        let value = matching::unique(values, &wanted).with_context(|| {
+        let values = list(catalog.context(NOT_LOADED)?);
+        let value = matching::unique(values, wanted).with_context(|| {
             format!(
-                "`{wanted}` is not one {name}. Closest: {}. See lookup_filter_values, filter `{name}`.",
-                matching::closest(values, &wanted, settings.suggestion_limit).join(" | ")
+                "`{wanted}` is not one {name}. {}. See lookup_filter_values, filter `{name}`.",
+                matching::suggest(values, wanted, settings.suggestion_limit)
             )
         })?;
         Ok(Some(value.to_string()))
