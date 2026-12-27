@@ -17,7 +17,21 @@ static DECREE: LazyLock<Regex> = LazyLock::new(|| {
         r"^(\d+)/(\d{4})\.\s*(?:\([^)]*\)\s*)?(.+?)[\s-]*(rendelet|határozat|utasítás)(?:\s|\.|$)",
     )
 });
+/// A section without spaces: `6:519`, `86/E.§`, `IX.cikk` or `B)cikk`, maybe with its paragraph: `6:519.§(1)bekezdés`.
+static SECTION: LazyLock<Regex> = LazyLock::new(|| {
+    pattern(concat!(
+        r"^§?((?:\d+:)?\d+(?:/[\p{L}\d]+)*|[ivxlcdm]+|\p{L})[.)]?",
+        r"(?:(?:§|paragrafus|cikk)(?:-?\p{L}+)?\.?)?",
+        r"(?:\((\d+/?\p{L}?)\)(?:bek\p{L}*\.?)?)?$"
+    ))
+});
+/// A paragraph without spaces: `1`, `(1)`, `1a` or `(1)bekezdés`.
+static SUBSECTION: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"^\(?(\d+/?\p{L}?)\)?\.?(?:bek\p{L}*\.?)?$"));
 static DATE: LazyLock<Regex> = LazyLock::new(|| pattern(r"^\d{4}-\d{2}-\d{2}$"));
+
+/// Shorter text is an abbreviation we don't know, not a part of a title.
+const SHORTEST_TITLE_PART: usize = 6;
 
 fn pattern(pattern: &str) -> Regex {
     Regex::new(&format!("(?i){pattern}")).expect("valid pattern")
@@ -79,38 +93,34 @@ impl Form {
     }
 
     fn text(&self, section: Option<&str>, subsection: Option<&str>) -> String {
-        let (base, mark) = match self {
-            Self::Constitution(base) => (*base, ""),
-            Self::Statute(base) => (base.as_str(), ".§"),
+        let base = match self {
+            Self::Constitution(base) => base,
+            Self::Statute(base) => base.as_str(),
         };
-        let mut text = base.to_string();
-        if let Some(section) = section {
-            text = format!("{text}.{section}{mark}");
-        }
-        match subsection {
-            Some(subsection) => text = format!("{text}.{subsection}"),
-            None => text.push('*'),
-        }
+        let Some(section) = section else {
+            return format!("{base}*").to_lowercase();
+        };
+        // The site files one article both as `ix.1` and `ix.cikk.1`, and `i*` would also find `ix`.
+        let text = match (self, subsection) {
+            (Self::Constitution(_), Some(subsection)) => format!("{base}.{section}.*{subsection}"),
+            (Self::Constitution(_), None) => format!("{base}.{section}.*"),
+            (Self::Statute(_), Some(subsection)) => format!("{base}.{section}.§.{subsection}"),
+            (Self::Statute(_), None) => format!("{base}.{section}.§*"),
+        };
         text.to_lowercase()
     }
 }
 
 impl Catalog {
     pub fn law_reference(&self, reference: &LawReference, limit: usize) -> anyhow::Result<SiteLaw> {
-        let section =
-            Self::part(reference.section.as_deref()).map(|section| section.replace('/', "."));
-        let subsection = Self::part(reference.subsection.as_deref());
-        ensure!(
-            subsection.is_none() || section.is_some(),
-            "`subsection` needs a `section`. Add the section, or remove the subsection."
-        );
+        let (section, subsection) = Self::place(reference)?;
         let known = self.find_law(&reference.law, limit)?;
         let citation = known.map_or(reference.law.trim(), |law| law.label.as_str());
         let mut site_law = SiteLaw {
             gyakori_jogszabaly_id: None,
             jogszabaly_hivatkozas: None,
-            jogszabaly_ideje_tol: Self::date(reference.in_force_from.as_deref())?,
-            jogszabaly_ideje_ig: Self::date(reference.in_force_to.as_deref())?,
+            jogszabaly_ideje_tol: Self::date(&reference.in_force_from)?,
+            jogszabaly_ideje_ig: Self::date(&reference.in_force_to)?,
         };
         // The site ignores the text when an ID is sent, so a section always uses the text form.
         match known {
@@ -135,7 +145,7 @@ impl Catalog {
     }
 
     /// The common law meant, `None` if the citation is not among the common ones.
-    fn find_law(&self, wanted: &str, limit: usize) -> anyhow::Result<Option<&Law>> {
+    pub fn find_law(&self, wanted: &str, limit: usize) -> anyhow::Result<Option<&Law>> {
         let wanted = matching::fold(wanted);
         ensure!(
             !wanted.is_empty(),
@@ -143,16 +153,23 @@ impl Catalog {
         );
         // A citation must match whole words: `2013. évi V. törvény` is not `…évi VI. törvény`.
         let prefix = format!("{wanted} ");
+        let word_start = format!(" {wanted}");
         let key = matching::abbreviation_key(&wanted);
         let tests: [&dyn Fn(&Law) -> bool; 4] = [
             &|law| matching::abbreviation_key(&law.abbreviation) == key,
-            &|law| matching::fold(&law.label) == wanted,
+            &|law| {
+                [&law.label, &law.full_name()]
+                    .map(|name| matching::fold(name))
+                    .contains(&wanted)
+            },
             &|law| matching::fold(&law.label).starts_with(&prefix),
-            &|law| matching::fold(&law.label).contains(&wanted),
+            &|law| matching::fold(&law.label).contains(&word_start),
         ];
         for (rank, test) in tests.iter().enumerate() {
-            // A citation we don't know must not match inside another law's title.
-            if rank == 3 && wanted.starts_with(|c: char| c.is_ascii_digit()) {
+            // A citation or abbreviation we don't know must not match inside another law's title.
+            let title_part = wanted.chars().count() >= SHORTEST_TITLE_PART
+                && !wanted.starts_with(|c: char| c.is_ascii_digit());
+            if rank == 3 && !title_part {
                 break;
             }
             let found: Vec<&Law> = self.laws.iter().filter(|law| test(law)).collect();
@@ -174,18 +191,46 @@ impl Catalog {
         Ok(None)
     }
 
-    /// A section or subsection without `§`, brackets, spaces and closing dots.
-    fn part(value: Option<&str>) -> Option<String> {
-        let value: String = value?
-            .chars()
-            .filter(|c| !c.is_whitespace() && !"§()".contains(*c))
-            .collect();
-        let value = value.trim_end_matches('.');
-        (!value.is_empty()).then(|| value.to_string())
+    /// Section and paragraph as the site writes them; the section may hold both: `6:519. § (1)`.
+    fn place(reference: &LawReference) -> anyhow::Result<(Option<String>, Option<String>)> {
+        let compact = |value: &Option<String>| {
+            matching::filled(value).map(|value| value.split_whitespace().collect::<String>())
+        };
+        let given = match compact(&reference.subsection) {
+            None => None,
+            Some(value) => {
+                let found = SUBSECTION.captures(&value).with_context(|| {
+                    format!(
+                        "`subsection` `{value}` can't be read. Give only the paragraph's number, \
+                         e.g. `1`; points such as `a)` can't be searched."
+                    )
+                })?;
+                Some(found[1].to_string())
+            }
+        };
+        let Some(value) = compact(&reference.section) else {
+            ensure!(
+                given.is_none(),
+                "`subsection` needs a `section`. Add the section, or remove the subsection."
+            );
+            return Ok((None, None));
+        };
+        let found = SECTION.captures(&value).with_context(|| {
+            format!(
+                "`section` `{value}` can't be read. Give one section, e.g. `6:519`, `86/E` or `IX`, \
+                 and its paragraph's number in `subsection`."
+            )
+        })?;
+        let inside = found.get(2).map(|paragraph| paragraph.as_str().to_string());
+        ensure!(
+            inside.is_none() || given.is_none() || inside == given,
+            "`section` `{value}` and `subsection` name different paragraphs. Keep one."
+        );
+        Ok((Some(found[1].replace('/', ".")), given.or(inside)))
     }
 
-    fn date(value: Option<&str>) -> anyhow::Result<Option<String>> {
-        let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else {
+    fn date(value: &Option<String>) -> anyhow::Result<Option<String>> {
+        let Some(value) = matching::filled(value) else {
             return Ok(None);
         };
         ensure!(
@@ -193,116 +238,5 @@ impl Catalog {
             "`{value}` is not a date. Write it as YYYY-MM-DD."
         );
         Ok(Some(value.to_string()))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::catalog::parse::tests::fixture;
-
-    fn reference(law: &str, section: Option<&str>, subsection: Option<&str>) -> LawReference {
-        LawReference {
-            law: law.into(),
-            section: section.map(String::from),
-            subsection: subsection.map(String::from),
-            ..LawReference::default()
-        }
-    }
-
-    fn text(law: &str, section: &str, subsection: Option<&str>) -> String {
-        fixture()
-            .law_reference(&reference(law, Some(section), subsection), 5)
-            .unwrap()
-            .jogszabaly_hivatkozas
-            .unwrap()
-    }
-
-    #[test]
-    fn a_whole_common_law_uses_its_id() {
-        let law = fixture()
-            .law_reference(&reference("ptk", None, None), 5)
-            .unwrap();
-        assert_eq!(
-            law.gyakori_jogszabaly_id.as_deref(),
-            Some("e7ff25bb-8663-484e-b183-8804ff480d15")
-        );
-        assert_eq!(law.jogszabaly_hivatkozas, None);
-    }
-
-    #[test]
-    fn abbreviations_ignore_dots_brackets_and_word_order() {
-        let catalog = fixture();
-        let label = |law| {
-            catalog
-                .find_law(law, 5)
-                .unwrap()
-                .map(|law| law.abbreviation.as_str())
-        };
-        for name in ["Ptk.", "ptk"] {
-            assert_eq!(label(name), Some("Ptk"), "{name}");
-        }
-        assert_eq!(label("Btk."), Some("Btk"));
-        for name in ["régi Ptk", "regi Ptk.", "Ptk (régi)"] {
-            assert_eq!(label(name), Some("Ptk (régi)"), "{name}");
-        }
-        assert_eq!(label("2013. évi VI. törvény"), None);
-        assert_eq!(
-            label("2013. évi V. törvény"),
-            Some("Ptk"),
-            "a citation names one act"
-        );
-    }
-
-    #[test]
-    fn a_section_uses_the_text_form() {
-        assert_eq!(text("Ptk", "6:519. §", None), "2013.v.törvény.6:519.§*");
-        assert_eq!(
-            text("2013. évi V. törvény", "6:519", Some("(1)")),
-            "2013.v.törvény.6:519.§.1"
-        );
-        assert_eq!(text("Alaptörvény", "IX", None), "alaptörvény.ix*");
-        assert_eq!(
-            text("Alaptörvény", "XXVIII", Some("1")),
-            "alaptörvény.xxviii.1"
-        );
-        assert_eq!(
-            text("Csjté", "3", None),
-            "1952.23.törvényerejű.rendelet.3.§*"
-        );
-    }
-
-    #[test]
-    fn decrees_are_built_from_their_citation() {
-        assert_eq!(
-            text("168/1997. (X. 6.) Korm. rendelet", "1", None),
-            "168.1997.kormányrendelet.1.§*"
-        );
-        assert_eq!(text("KRESZ", "3", None), "1.1975.kpm.bm.rendelet.3.§*");
-        assert_eq!(text("Büsz", "2", None), "14.2002.im.rendelet.2.§*");
-    }
-
-    #[test]
-    fn an_unknown_citation_is_built_from_itself() {
-        let law = fixture()
-            .law_reference(&reference("1993. évi LXXVIII. törvény", None, None), 5)
-            .unwrap();
-        assert_eq!(
-            law.jogszabaly_hivatkozas.as_deref(),
-            Some("1993.lxxviii.törvény*")
-        );
-    }
-
-    #[test]
-    fn ambiguous_and_unknown_names_are_errors() {
-        let catalog = fixture();
-        let error = |law| {
-            catalog
-                .law_reference(&reference(law, None, None), 5)
-                .unwrap_err()
-                .to_string()
-        };
-        assert!(error("Ptké").contains("matches 2 laws"));
-        assert!(error("valami törvény").contains("Unknown law"));
     }
 }

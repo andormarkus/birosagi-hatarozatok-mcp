@@ -3,6 +3,7 @@
 use crate::catalog::lookup::children;
 use crate::catalog::{Catalog, matching};
 use crate::config::Settings;
+use crate::paging;
 use crate::search::merge::{HITS_PER_WORDING, WordingTotal};
 use crate::search::params::{Match, SearchParams};
 use crate::search::request::{HIT_LIMIT, SearchRequest};
@@ -23,7 +24,7 @@ impl Hints<'_> {
     /// At most `MAX_HINTS`, the most useful first; advice that stays true is given on page 1 only.
     pub fn collect(&self, total: u32, has_more: bool, wordings: &[WordingTotal]) -> Vec<String> {
         let mut hints = Vec::new();
-        let first = self.params.page.unwrap_or(1) == 1;
+        let first = self.params.page_number() == 1;
         // A lookup of one known ruling needs no advice on searching wider.
         let search = self.request.azonosito.is_none() && self.request.egyedi_azonosito.is_none();
         if total == 0 {
@@ -94,8 +95,7 @@ impl Hints<'_> {
     }
 
     fn pages_left(&self, total: u32, hints: &mut Vec<String>) {
-        let pages = total.min(HIT_LIMIT).div_ceil(self.settings.page_size);
-        let left = pages.saturating_sub(self.params.page.unwrap_or(1));
+        let left = paging::left(self.params.page_number(), total.min(HIT_LIMIT));
         hints.push(format!(
             "{left} more page(s) of results: read them with `page`."
         ));
@@ -158,8 +158,8 @@ impl Hints<'_> {
         for (name, sent, values) in self.suggested() {
             if !values.iter().any(|value| value == sent) {
                 hints.push(format!(
-                    "`{name}` needs the exact wording. Closest: {}",
-                    matching::closest(values, sent, self.settings.suggestion_limit).join(" | ")
+                    "`{name}` needs the exact wording. {}",
+                    matching::suggest(values, sent, self.settings.suggestion_limit)
                 ));
             }
         }
@@ -235,7 +235,7 @@ impl Hints<'_> {
         else {
             return;
         };
-        let children = children(&catalog.subjects, subject);
+        let children = children(&catalog.subjects, Some(subject));
         if !children.is_empty() {
             hints.push(format!(
                 "Rulings under sub-subjects are not included. Sub-subjects: {}",

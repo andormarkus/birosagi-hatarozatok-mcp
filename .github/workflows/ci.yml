@@ -35,7 +35,6 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.next.outputs.version }}
-      latest: ${{ steps.next.outputs.latest }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -99,6 +98,12 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
+      # Asked again here: when only this job is re-run, a newer version may be out by now.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: next
+        run: .github/next-version.sh >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v8
         with:
           path: digests
@@ -115,7 +120,7 @@ jobs:
           images: ${{ env.IMAGE }}
           tags: |
             type=raw,value=${{ env.VERSION }}
-            type=raw,value=latest,enable=${{ needs.version.outputs.latest }}
+            type=raw,value=latest,enable=${{ steps.next.outputs.latest }}
             type=sha,format=long,prefix=
           flavor: latest=false
       # Before the image is tagged, so that a later run can't take the same version.
@@ -123,7 +128,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          LATEST: ${{ needs.version.outputs.latest }}
+          LATEST: ${{ steps.next.outputs.latest }}
         run: |
           gh release view "v$VERSION" >/dev/null 2>&1 ||
             gh release create "v$VERSION" --target "$GITHUB_SHA" --generate-notes --latest="$LATEST"

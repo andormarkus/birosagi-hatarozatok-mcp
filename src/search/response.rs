@@ -1,5 +1,6 @@
 //! The site's search answer and the trimmed form Claude gets.
 
+use crate::catalog::matching::single_spaces;
 use crate::search::cited::CitedLaws;
 use crate::search::merge::WordingTotal;
 use crate::site::Site;
@@ -165,7 +166,7 @@ impl Ruling {
         let value = value.unwrap_or_default();
         let value = BREAK.replace_all(&value, " ");
         let value = MARK.replace_all(&value, "");
-        value.split_whitespace().collect::<Vec<_>>().join(" ")
+        single_spaces(&value)
     }
 
     fn related(related: SiteRelated) -> String {
@@ -184,37 +185,5 @@ impl Ruling {
                 .map(str::trim)
                 .filter(|law| !law.is_empty()),
         )
-    }
-}
-
-#[cfg(test)]
-pub mod tests {
-    use super::*;
-    use crate::config::Settings;
-
-    pub fn answer() -> SiteAnswer {
-        serde_json::from_str(include_str!("../../tests/fixtures/search.json")).unwrap()
-    }
-
-    #[test]
-    fn markup_and_line_breaks_are_removed() {
-        let site = Site::new(&Settings::default()).unwrap();
-        let ruling = Ruling::new(answer().list.unwrap().remove(0), &site, true);
-        assert!(ruling.snippet.contains("sérelemdíj kötelezését. [4] Az"));
-        assert!(!ruling.snippet.contains('<') && !ruling.principle.ends_with('\n'));
-        let laws = serde_json::to_string(&ruling.laws).unwrap();
-        assert!(
-            laws.contains(r#"perrendtartásról":["407. § (1) - 2022-04-11","427. § (1)"#)
-                && !laws.contains("br>")
-        );
-        assert!(ruling.pdf_url.contains("birosagName=K%C3%BAria"));
-        assert!(!serde_json::to_string(&ruling).unwrap().contains("\"id\""));
-    }
-
-    #[test]
-    fn empty_fields_are_left_out() {
-        let site = Site::new(&Settings::default()).unwrap();
-        let ruling = Ruling::new(SiteRuling::default(), &site, false);
-        assert_eq!(serde_json::to_string(&ruling).unwrap(), "{}");
     }
 }

@@ -24,6 +24,13 @@ pub struct Law {
     pub abbreviation: String,
 }
 
+impl Law {
+    /// As the lookup tool lists it; `search_rulings` takes it back in this form.
+    pub fn full_name(&self) -> String {
+        format!("{} = {}", self.abbreviation, self.label)
+    }
+}
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Catalog {
     pub courts: Vec<String>,
@@ -70,28 +77,35 @@ impl Catalog {
             };
             list.push(suggestion[2].to_string());
         }
+        let sizes = [&catalog.long_lists()[..], &catalog.short_lists()].concat();
         ensure!(
-            catalog.sizes().iter().all(|(_, size)| *size > 0),
-            "the search page lacks some value lists: {:?}",
-            catalog.sizes()
+            sizes.iter().all(|(_, size)| *size > 0),
+            "the search page lacks some value lists: {sizes:?}"
         );
         Ok(catalog)
     }
 
-    pub fn sizes(&self) -> [(&'static str, usize); 12] {
+    /// Sizes of the lists long enough for a big drop to mean a broken page.
+    pub fn long_lists(&self) -> [(&'static str, usize); 7] {
         [
             ("courts", self.courts.len()),
             ("case_types", self.case_types.len()),
             ("subjects", self.subjects.len()),
+            ("laws", self.laws.len()),
+            ("authorities", self.authorities.len()),
+            ("outcomes", self.outcomes.len()),
+            ("case_law", self.case_law.len()),
+        ]
+    }
+
+    /// Sizes of the drop-downs that the tool schema holds as enums.
+    fn short_lists(&self) -> [(&'static str, usize); 5] {
+        [
             ("legal_areas", self.legal_areas.len()),
             ("divisions", self.divisions.len()),
             ("ruling_types", self.ruling_types.len()),
             ("categories", self.categories.len()),
             ("sorts", self.sorts.len()),
-            ("laws", self.laws.len()),
-            ("authorities", self.authorities.len()),
-            ("outcomes", self.outcomes.len()),
-            ("case_law", self.case_law.len()),
         ]
     }
 
@@ -104,39 +118,5 @@ impl Catalog {
             .filter(|value| !value.is_empty())
             .map(String::from)
             .collect()
-    }
-}
-
-#[cfg(test)]
-pub mod tests {
-    use super::*;
-
-    pub fn fixture() -> Catalog {
-        Catalog::parse(include_str!("../../tests/fixtures/page.html")).unwrap()
-    }
-
-    #[test]
-    fn options_are_entity_decoded() {
-        let catalog = fixture();
-        assert_eq!(catalog.courts[0], "Kúria");
-        assert!(
-            catalog
-                .subjects
-                .contains(&"Adóügyek/Helyi adók".to_string())
-        );
-        assert_eq!(catalog.sorts.len(), 5);
-    }
-
-    #[test]
-    fn script_lists_are_read() {
-        let catalog = fixture();
-        assert!(catalog.laws.iter().any(|law| law.abbreviation == "Ptk"));
-        assert!(catalog.case_law.contains(&"BH.2008.1".to_string()));
-        assert!(!catalog.authorities.is_empty() && !catalog.outcomes.is_empty());
-    }
-
-    #[test]
-    fn a_page_without_lists_is_rejected() {
-        assert!(Catalog::parse("<html></html>").is_err());
     }
 }

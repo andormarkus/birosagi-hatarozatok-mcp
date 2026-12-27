@@ -212,6 +212,25 @@ pub struct SearchParams {
     pub page: Option<u32>,
 }
 
+impl SearchParams {
+    pub fn page_number(&self) -> u32 {
+        self.page.unwrap_or(1)
+    }
+
+    /// Whether a filter is set whose value is checked or corrected with the site's lists.
+    pub fn uses_catalog(&self) -> bool {
+        let looked_up = [
+            &self.court,
+            &self.case_type,
+            &self.subject,
+            &self.authority,
+            &self.outcome,
+            &self.case_law,
+        ];
+        !self.laws.is_empty() || looked_up.into_iter().any(Option::is_some)
+    }
+}
+
 fn values<T: JsonSchema>() -> Vec<String> {
     let schema = SchemaSettings::draft2020_12()
         .into_generator()
@@ -265,22 +284,4 @@ pub fn changed_enums(catalog: &Catalog) -> Vec<&'static str> {
     .into_iter()
     .filter_map(|(name, changed)| changed.then_some(name))
     .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::catalog::parse::tests::fixture;
-
-    #[test]
-    fn enums_match_the_page() {
-        assert_eq!(changed_enums(&fixture()), Vec::<&str>::new());
-    }
-
-    #[test]
-    fn a_new_value_on_the_page_is_noticed() {
-        let mut catalog = fixture();
-        catalog.divisions.push("új".into());
-        assert_eq!(changed_enums(&catalog), ["division"]);
-    }
 }

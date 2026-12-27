@@ -17,7 +17,6 @@ pub struct Settings {
     pub base_url: String,
     pub user_agent: String,
     pub data_dir: PathBuf,
-    pub page_size: u32,
     pub request_pause_ms: u64,
     pub request_timeout_secs: u64,
     pub catalog_refresh_secs: u64,
@@ -27,7 +26,6 @@ pub struct Settings {
     pub search_cache_secs: u64,
     pub search_cache_entries: usize,
     pub any_of_max: usize,
-    pub lookup_limit: usize,
     pub suggestion_limit: usize,
 }
 
@@ -39,7 +37,6 @@ impl Default for Settings {
             base_url: "https://eakta.birosag.hu".into(),
             user_agent: format!("birosagi-hatarozatok-mcp/{VERSION}"),
             data_dir: "/data".into(),
-            page_size: 25,
             request_pause_ms: 1000,
             request_timeout_secs: 90,
             catalog_refresh_secs: 24 * 60 * 60,
@@ -49,7 +46,6 @@ impl Default for Settings {
             search_cache_secs: 10 * 60,
             search_cache_entries: 200,
             any_of_max: 10,
-            lookup_limit: 30,
             suggestion_limit: 5,
         }
     }

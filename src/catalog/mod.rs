@@ -7,10 +7,13 @@ pub mod parse;
 use crate::config::Settings;
 use crate::search::params;
 use crate::site::Site;
-use anyhow::{Context, ensure};
+use anyhow::ensure;
 pub use parse::{Catalog, Law};
 use std::{path::PathBuf, sync::Arc, time::Duration};
 use tokio::sync::watch;
+
+pub const NOT_LOADED: &str = "The filter values could not be loaded from the court website yet; the \
+    server keeps retrying. Try again shortly, or search without court, case_type, subject and laws.";
 
 #[derive(Clone)]
 pub struct CatalogStore {
@@ -42,18 +45,12 @@ impl CatalogStore {
     /// Returns at once when the values are there, else after the first load or a while.
     pub async fn wait_for_first_load(&self) {
         let mut values = self.current.subscribe();
-        // Running out of time is fine: `get` then says what is wrong.
+        // Running out of time is fine: `get` then has nothing, and the caller says so.
         let _ = tokio::time::timeout(self.first_load, values.wait_for(Option::is_some)).await;
     }
 
-    pub fn get(&self) -> anyhow::Result<Arc<Catalog>> {
-        self.current
-            .borrow()
-            .clone()
-            .context(
-                "The filter values could not be loaded from the court website yet; the server keeps \
-                 retrying. Try again shortly, or search without court, case_type, subject and laws.",
-            )
+    pub fn get(&self) -> Option<Arc<Catalog>> {
+        self.current.borrow().clone()
     }
 
     pub async fn keep_fresh(self, site: Site) {
@@ -75,9 +72,10 @@ impl CatalogStore {
         self.accept(catalog).await
     }
 
-    async fn accept(&self, catalog: Catalog) -> anyhow::Result<()> {
-        if let Ok(previous) = self.get() {
-            for ((name, new), (_, old)) in catalog.sizes().into_iter().zip(previous.sizes()) {
+    pub async fn accept(&self, catalog: Catalog) -> anyhow::Result<()> {
+        if let Some(previous) = self.get() {
+            let lists = catalog.long_lists().into_iter().zip(previous.long_lists());
+            for ((name, new), (_, old)) in lists {
                 ensure!(
                     new as f64 >= old as f64 * self.min_ratio,
                     "list {name} shrank from {old} to {new}"
@@ -91,76 +89,16 @@ impl CatalogStore {
         }
         let bytes = serde_json::to_vec(&catalog)?;
         self.current.send_replace(Some(Arc::new(catalog)));
-        let temporary = self.path.with_extension("tmp");
-        tokio::fs::write(&temporary, bytes).await?;
-        tokio::fs::rename(&temporary, &self.path).await?;
+        // The new values are in use, so a full disk is no reason to load them again soon.
+        if let Err(error) = self.save(&bytes).await {
+            tracing::warn!(%error, "filter values not saved to {}", self.path.display());
+        }
         Ok(())
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn an_early_call_waits_for_the_first_load() {
-        let data_dir = std::env::temp_dir().join(format!(
-            "birosagi-hatarozatok-first-load-{}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&data_dir).unwrap();
-        let store = CatalogStore::new(&Settings {
-            data_dir: data_dir.clone(),
-            ..Settings::default()
-        });
-        let loading = store.clone();
-        let load = tokio::spawn(async move {
-            tokio::task::yield_now().await;
-            loading.accept(parse::tests::fixture()).await.unwrap();
-        });
-        store.wait_for_first_load().await;
-        assert!(store.get().is_ok());
-        load.await.unwrap();
-        std::fs::remove_dir_all(data_dir).unwrap();
-    }
-
-    #[tokio::test]
-    async fn the_wait_gives_up_when_the_site_is_down() {
-        let store = CatalogStore::new(&Settings {
-            data_dir: "/nonexistent".into(),
-            catalog_first_load_secs: 0,
-            ..Settings::default()
-        });
-        store.wait_for_first_load().await;
-        assert!(
-            store
-                .get()
-                .unwrap_err()
-                .to_string()
-                .contains("could not be loaded")
-        );
-    }
-
-    #[tokio::test]
-    async fn a_much_smaller_refresh_is_rejected_and_the_copy_survives() {
-        let data_dir = std::env::temp_dir().join(format!(
-            "birosagi-hatarozatok-catalog-{}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&data_dir).unwrap();
-        let settings = Settings {
-            data_dir: data_dir.clone(),
-            ..Settings::default()
-        };
-        let store = CatalogStore::new(&settings);
-        assert!(store.get().is_err());
-        store.accept(parse::tests::fixture()).await.unwrap();
-
-        let mut smaller = parse::tests::fixture();
-        smaller.courts.truncate(1);
-        assert!(store.accept(smaller).await.is_err());
-        let reloaded = CatalogStore::new(&settings).get().unwrap();
-        assert_eq!(reloaded.courts, parse::tests::fixture().courts);
-        std::fs::remove_dir_all(data_dir).unwrap();
+    async fn save(&self, bytes: &[u8]) -> std::io::Result<()> {
+        let temporary = self.path.with_extension("tmp");
+        tokio::fs::write(&temporary, bytes).await?;
+        tokio::fs::rename(&temporary, &self.path).await
     }
 }

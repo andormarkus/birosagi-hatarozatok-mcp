@@ -23,20 +23,28 @@ const QUERY: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'~');
 
 /// Recent search answers, so that paging through a merged search stays consistent.
-struct AnswerCache {
+pub struct AnswerCache {
     ttl: Duration,
     capacity: usize,
     entries: StdMutex<HashMap<String, (Instant, Arc<SiteAnswer>)>>,
 }
 
 impl AnswerCache {
-    fn get(&self, request: &str) -> Option<Arc<SiteAnswer>> {
+    pub fn new(ttl: Duration, capacity: usize) -> Self {
+        Self {
+            ttl,
+            capacity,
+            entries: StdMutex::default(),
+        }
+    }
+
+    pub fn get(&self, request: &str) -> Option<Arc<SiteAnswer>> {
         let entries = self.entries.lock().expect("cache lock");
         let (stored, answer) = entries.get(request)?;
         (stored.elapsed() < self.ttl).then(|| answer.clone())
     }
 
-    fn put(&self, request: String, answer: Arc<SiteAnswer>) {
+    pub fn put(&self, request: String, answer: Arc<SiteAnswer>) {
         let mut entries = self.entries.lock().expect("cache lock");
         entries.retain(|_, (stored, _)| stored.elapsed() < self.ttl);
         entries.insert(request, (Instant::now(), answer));
@@ -72,11 +80,10 @@ impl Site {
             base_url: settings.base_url.trim_end_matches('/').to_string(),
             pause: settings.request_pause(),
             last_request: Arc::default(),
-            answers: Arc::new(AnswerCache {
-                ttl: Duration::from_secs(settings.search_cache_secs),
-                capacity: settings.search_cache_entries,
-                entries: StdMutex::default(),
-            }),
+            answers: Arc::new(AnswerCache::new(
+                Duration::from_secs(settings.search_cache_secs),
+                settings.search_cache_entries,
+            )),
         })
     }
 
@@ -91,10 +98,9 @@ impl Site {
             tracing::warn!(%error, "unreadable search answer");
             anyhow!("The court website returned an unreadable search answer. Try again later.")
         })?;
+        answer.check()?;
         let answer = Arc::new(answer);
-        if answer.success {
-            self.answers.put(key, answer.clone());
-        }
+        self.answers.put(key, answer.clone());
         Ok(answer)
     }
 
@@ -149,40 +155,5 @@ impl Site {
     async fn receive(request: RequestBuilder) -> Result<Vec<u8>, reqwest::Error> {
         let response = request.send().await?.error_for_status()?;
         Ok(response.bytes().await?.to_vec())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_cache_forgets_old_and_surplus_answers() {
-        let cache = |ttl, capacity| AnswerCache {
-            ttl: Duration::from_secs(ttl),
-            capacity,
-            entries: StdMutex::default(),
-        };
-        let small = cache(600, 2);
-        for request in ["a", "b", "c"] {
-            small.put(request.into(), Arc::default());
-            std::thread::sleep(Duration::from_millis(2));
-        }
-        assert!(small.get("a").is_none());
-        assert!(small.get("b").is_some() && small.get("c").is_some());
-
-        let expired = cache(0, 2);
-        expired.put("a".into(), Arc::default());
-        assert!(expired.get("a").is_none());
-    }
-
-    #[test]
-    fn pdf_url_is_percent_encoded() {
-        let site = Site::new(&Settings::default()).unwrap();
-        assert_eq!(
-            site.pdf_url("ab-1", "Győri Törvényszék", "P.1/2023/4&x"),
-            "https://eakta.birosag.hu/anonimizalt-hatarozat-pdf/?birosagName=Gy%C5%91ri%20T%C3%B6rv%C3%A9nysz%C3%A9k\
-             &ugyszam=P.1%2F2023%2F4%26x&azonosito=ab-1"
-        );
     }
 }
