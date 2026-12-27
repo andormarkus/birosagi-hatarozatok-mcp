@@ -5,6 +5,8 @@ WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 RUN mkdir src && echo 'fn main() {}' > src/main.rs && cargo build --release --locked
 COPY src ./src
+# Declared after the dependency layer, so a new version doesn't rebuild it.
+ARG APP_VERSION
 RUN touch src/main.rs && cargo build --release --locked
 
 FROM debian:trixie-slim

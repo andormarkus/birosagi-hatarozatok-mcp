@@ -86,7 +86,7 @@ Környezeti változók; a Claude konfigurációjában `"-e", "NÉV=érték"` for
 | `CATALOG_FIRST_LOAD_SECS` | `20` | Ennyit vár egy hívás az első betöltésre |
 | `CATALOG_MIN_RATIO` | `0.8` | A régi listához képest ennél jóval rövidebb frissítést elveti |
 | `BASE_URL` | `https://eakta.birosag.hu` | A forrásoldal címe |
-| `USER_AGENT` | `birosagi-hatarozatok-mcp/0.1` | A kérésekben küldött azonosító |
+| `USER_AGENT` | `birosagi-hatarozatok-mcp/<verzió>` | A kérésekben küldött azonosító |
 | `DATA_DIR` | `/data` | A szűrőértékek mentésének helye |
 | `PORT` | `23819` | HTTP port |
 | `PUBLIC_HOST` | `localhost` | További engedélyezett Host fejléc HTTP módban |
@@ -107,6 +107,13 @@ docker run --rm -p 127.0.0.1:23819:23819 -v birosagi-hatarozatok-data:/data biro
 HTTP módban az MCP végpont `http://localhost:23819/mcp`, az állapotellenőrzés `/health`. **Nincs beépített
 bejelentkezés**, ezért ne tegye ki az internetre védelem nélkül. A működés és a tervezési döntések leírása:
 [docs/design.md](docs/design.md).
+
+### Verziók
+
+A `main` ágra kerülő minden módosítás (PR) új kiadást készít: `v0.1.0`, `v0.1.1`, … a hozzá tartozó GitHub release-zel
+és képfájllal. A `latest` címke mindig a legújabbat jelöli. Egy adott verzió rögzítéséhez a `latest` helyére a
+verziószámot írja, például `ghcr.io/andormarkus/birosagi-hatarozatok-mcp:0.1.3`. Új fő- vagy alverzió a `Cargo.toml`
+`version` mezőjének emelésével indítható (a `Cargo.lock` frissítésével együtt).
 
 ## Licenc
 

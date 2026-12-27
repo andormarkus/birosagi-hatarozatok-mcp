@@ -3,6 +3,12 @@
 use serde::Deserialize;
 use std::{path::PathBuf, time::Duration};
 
+/// The released version, given at build time; Cargo.toml's in other builds.
+pub const VERSION: &str = match option_env!("APP_VERSION") {
+    Some(version) if !version.is_empty() => version,
+    _ => env!("CARGO_PKG_VERSION"),
+};
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -31,7 +37,7 @@ impl Default for Settings {
             port: 23819,
             public_host: "localhost".into(),
             base_url: "https://eakta.birosag.hu".into(),
-            user_agent: "birosagi-hatarozatok-mcp/0.1".into(),
+            user_agent: format!("birosagi-hatarozatok-mcp/{VERSION}"),
             data_dir: "/data".into(),
             page_size: 25,
             request_pause_ms: 1000,
