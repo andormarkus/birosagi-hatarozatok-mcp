@@ -54,6 +54,13 @@ birosag.hu üzemeltetőjével.
 Ha a Claude nem találja a `docker` parancsot, a `"command"` értékébe írja be a teljes elérési útját (macOS-en
 általában `/usr/local/bin/docker`). Frissíteni a 2. lépés megismétlésével lehet.
 
+## Privát, üzemeltetett változat
+
+Ha nem szeretné maga telepíteni és futtatni, kis havidíjért privát, üzemeltetett változat is elérhető: nem kell hozzá
+Docker, és a frissítésekről a szerző gondoskodik. Érdeklődni a
+[GitHub issue-k között](https://github.com/andormarkus/birosagi-hatarozatok-mcp/issues) lehet; ezek nyilvánosak,
+ezért ne írjon bele bizalmas adatot.
+
 ## Amit nem tud
 
 - Csak a **közzétett** határozatokat találja meg.
@@ -133,6 +140,9 @@ so check the PDF before citing; this is not legal advice.
 
 Run it in the Claude desktop app with the configuration above. It offers three read-only tools: `search_guide`,
 `search_rulings` and `lookup_filter_values`.
+
+A private hosted version is available for a small monthly fee, with no installation needed: ask through
+[GitHub issues](https://github.com/andormarkus/birosagi-hatarozatok-mcp/issues).
 
 Licensed under [PolyForm Internal Use 1.0.0](LICENSE): you may use and adapt it for your own internal work.
 Distributing or selling it, or offering a product or service built on it, needs a separate licence from the author
