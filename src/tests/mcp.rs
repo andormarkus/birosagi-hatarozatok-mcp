@@ -1,8 +1,13 @@
-use super::*;
-use crate::search::params::TextRule;
+use crate::catalog::CatalogStore;
+use crate::config::Settings;
+use crate::mcp::{CourtRulings, GUIDE};
+use crate::search::params::{SearchParams, TextRule};
 use crate::search::response::{Ruling, SiteRelated};
+use crate::tests::fixtures::{answer, site};
+use rmcp::ServerHandler;
 use serde_json::{Map, Value, json};
 use std::collections::HashSet;
+use std::sync::Arc;
 
 fn count_defaults(value: &Value) -> usize {
     match value {
@@ -56,7 +61,7 @@ fn server() -> CourtRulings {
         ..Settings::default()
     });
     CourtRulings {
-        site: Site::new(&settings).unwrap(),
+        site: site(),
         catalog: CatalogStore::new(&settings),
         settings,
     }
@@ -93,15 +98,12 @@ fn the_guide_names_only_what_exists() {
         known.insert(tool.name.to_string());
         names(&json!(tool.input_schema), &mut known);
     }
-    let mut found = crate::search::response::tests::answer()
-        .list
-        .unwrap()
-        .remove(0);
+    let mut found = answer().list.unwrap().remove(0);
     found.kapcsolodo_hatarozatok = Some(vec![SiteRelated {
         kapcsolodo_ugyszam: Some("B.1/2020/2".into()),
         kapcsolodo_birosag: None,
     }]);
-    let result = json!(Ruling::new(found, &crate::site::tests::site(), true));
+    let result = json!(Ruling::new(found, &site(), true));
     known.extend(result.as_object().unwrap().keys().cloned());
 
     let named: Vec<&str> = GUIDE.split('`').skip(1).step_by(2).collect();

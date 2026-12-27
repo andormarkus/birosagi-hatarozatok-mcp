@@ -1,9 +1,5 @@
-use super::*;
-use crate::site::tests::site;
-
-pub fn answer() -> SiteAnswer {
-    serde_json::from_str(include_str!("../../../tests/fixtures/search.json")).unwrap()
-}
+use crate::search::response::{Ruling, SiteRuling};
+use crate::tests::fixtures::{answer, site};
 
 #[test]
 fn markup_and_line_breaks_are_removed() {

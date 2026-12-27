@@ -1,4 +1,4 @@
-use super::*;
+use crate::paging::{cut, left, number};
 
 #[test]
 fn pages_cover_every_result_once() {

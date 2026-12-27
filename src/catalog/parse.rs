@@ -120,6 +120,3 @@ impl Catalog {
             .collect()
     }
 }
-
-#[cfg(test)]
-pub mod tests;

@@ -147,6 +147,8 @@ No lookup call is needed. With `court: "Budapest"`, the error lists the matching
 - **Cleaning:** `</br>`, `<strong>`, `Ⓝ` and line breaks are removed from results.
 
 - **Transports:** HTTP by default; `--stdio` serves the same tools over stdin/stdout for the Claude desktop app.
+- **Tests:** all in `src/tests/`, which mirrors `src/`: the tests of `src/search/law.rs` are in `src/tests/search/law.rs`.
+  Shared sample data is in `fixtures.rs`. New test files must be declared in the `mod.rs` beside them.
 
 ## Open site questions
 

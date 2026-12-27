@@ -1,18 +1,11 @@
-use super::*;
-
-/// A client for the real address; tests with it send nothing.
-pub fn site() -> Site {
-    Site::new(&Settings::default()).unwrap()
-}
+use crate::site::AnswerCache;
+use crate::tests::fixtures::site;
+use std::sync::Arc;
+use std::time::Duration;
 
 #[test]
 fn the_cache_forgets_old_and_surplus_answers() {
-    let cache = |ttl, capacity| AnswerCache {
-        ttl: Duration::from_secs(ttl),
-        capacity,
-        entries: StdMutex::default(),
-    };
-    let small = cache(600, 2);
+    let small = AnswerCache::new(Duration::from_secs(600), 2);
     for request in ["a", "b", "c"] {
         small.put(request.into(), Arc::default());
         std::thread::sleep(Duration::from_millis(2));
@@ -20,7 +13,7 @@ fn the_cache_forgets_old_and_surplus_answers() {
     assert!(small.get("a").is_none());
     assert!(small.get("b").is_some() && small.get("c").is_some());
 
-    let expired = cache(0, 2);
+    let expired = AnswerCache::new(Duration::ZERO, 2);
     expired.put("a".into(), Arc::default());
     assert!(expired.get("a").is_none());
 }

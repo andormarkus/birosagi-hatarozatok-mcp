@@ -109,7 +109,7 @@ impl CitedLaws {
         self.0.is_empty()
     }
 
-    fn groups(&self) -> impl Iterator<Item = (&str, Vec<&str>)> {
+    pub fn groups(&self) -> impl Iterator<Item = (&str, Vec<&str>)> {
         self.0.iter().map(|(law, sections)| {
             let whole_only = sections.len() == 1 && sections.iter().all(|s| s.text.is_empty());
             let sections = if whole_only {
@@ -127,6 +127,3 @@ impl Serialize for CitedLaws {
         serializer.collect_map(self.groups())
     }
 }
-
-#[cfg(test)]
-mod tests;

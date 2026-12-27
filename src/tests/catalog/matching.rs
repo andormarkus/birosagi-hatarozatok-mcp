@@ -1,4 +1,4 @@
-use super::*;
+use crate::catalog::matching::{closest, spellings, unique};
 
 fn courts() -> Vec<String> {
     [

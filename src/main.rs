@@ -6,6 +6,8 @@ mod mcp;
 mod paging;
 mod search;
 mod site;
+#[cfg(test)]
+mod tests;
 
 use anyhow::{Context, bail};
 use axum::{Router, routing::get};
@@ -117,6 +119,3 @@ async fn serve_http(server: CourtRulings, settings: &Settings) -> anyhow::Result
         .await?;
     Ok(())
 }
-
-#[cfg(test)]
-mod tests;

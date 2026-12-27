@@ -187,6 +187,3 @@ impl Ruling {
         )
     }
 }
-
-#[cfg(test)]
-pub mod tests;

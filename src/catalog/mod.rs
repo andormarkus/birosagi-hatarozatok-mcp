@@ -72,7 +72,7 @@ impl CatalogStore {
         self.accept(catalog).await
     }
 
-    async fn accept(&self, catalog: Catalog) -> anyhow::Result<()> {
+    pub async fn accept(&self, catalog: Catalog) -> anyhow::Result<()> {
         if let Some(previous) = self.get() {
             let lists = catalog.long_lists().into_iter().zip(previous.long_lists());
             for ((name, new), (_, old)) in lists {
@@ -102,6 +102,3 @@ impl CatalogStore {
         tokio::fs::rename(&temporary, &self.path).await
     }
 }
-
-#[cfg(test)]
-mod tests;

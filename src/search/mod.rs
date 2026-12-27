@@ -76,7 +76,7 @@ fn wording_request(
     Ok(request)
 }
 
-fn single_result(answer: &SiteAnswer, hints: &Hints, site: &Site) -> SearchResult {
+pub fn single_result(answer: &SiteAnswer, hints: &Hints, site: &Site) -> SearchResult {
     let rulings = answer.list.iter().flatten();
     result(answer.count, Vec::new(), rulings, hints, site)
 }
@@ -123,6 +123,3 @@ fn result<'a>(
             .collect(),
     }
 }
-
-#[cfg(test)]
-mod tests;

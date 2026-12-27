@@ -1,5 +1,5 @@
-use super::*;
-use crate::catalog::parse::tests::fixture;
+use crate::search::params::LawReference;
+use crate::tests::fixtures::catalog;
 
 fn reference(law: &str, section: Option<&str>, subsection: Option<&str>) -> LawReference {
     LawReference {
@@ -11,7 +11,7 @@ fn reference(law: &str, section: Option<&str>, subsection: Option<&str>) -> LawR
 }
 
 fn text(law: &str, section: &str, subsection: Option<&str>) -> String {
-    fixture()
+    catalog()
         .law_reference(&reference(law, Some(section), subsection), 5)
         .unwrap()
         .jogszabaly_hivatkozas
@@ -20,7 +20,7 @@ fn text(law: &str, section: &str, subsection: Option<&str>) -> String {
 
 #[test]
 fn a_whole_common_law_uses_its_id() {
-    let law = fixture()
+    let law = catalog()
         .law_reference(&reference("ptk", None, None), 5)
         .unwrap();
     assert_eq!(
@@ -32,7 +32,7 @@ fn a_whole_common_law_uses_its_id() {
 
 #[test]
 fn abbreviations_ignore_dots_brackets_and_word_order() {
-    let catalog = fixture();
+    let catalog = catalog();
     let label = |law| {
         catalog
             .find_law(law, 5)
@@ -84,7 +84,7 @@ fn decrees_are_built_from_their_citation() {
 
 #[test]
 fn an_unknown_citation_is_built_from_itself() {
-    let law = fixture()
+    let law = catalog()
         .law_reference(&reference("1993. évi LXXVIII. törvény", None, None), 5)
         .unwrap();
     assert_eq!(
@@ -95,7 +95,7 @@ fn an_unknown_citation_is_built_from_itself() {
 
 #[test]
 fn ambiguous_and_unknown_names_are_errors() {
-    let catalog = fixture();
+    let catalog = catalog();
     let error = |law| {
         catalog
             .law_reference(&reference(law, None, None), 5)
@@ -143,7 +143,7 @@ fn sections_are_read_as_lawyers_write_them() {
 #[test]
 fn a_place_that_cannot_be_read_is_an_error() {
     let error = |section, subsection| {
-        fixture()
+        catalog()
             .law_reference(&reference("Ptk", section, subsection), 5)
             .unwrap_err()
             .to_string()
@@ -159,7 +159,7 @@ fn a_place_that_cannot_be_read_is_an_error() {
 
 #[test]
 fn a_law_is_taken_as_the_lookup_lists_it() {
-    let catalog = fixture();
+    let catalog = catalog();
     for law in &catalog.laws {
         let found = catalog.find_law(&law.full_name(), 5).unwrap().unwrap();
         assert_eq!(found.id, law.id);
@@ -168,7 +168,7 @@ fn a_law_is_taken_as_the_lookup_lists_it() {
 
 #[test]
 fn an_unknown_abbreviation_does_not_match_inside_a_title() {
-    let catalog = fixture();
+    let catalog = catalog();
     // `KPM-BM` and `szabályairól` begin with these letters.
     for unknown in ["Kp", "Szab", "törvénykönyvről szóló rendelet"] {
         assert!(catalog.find_law(unknown, 5).unwrap().is_none(), "{unknown}");

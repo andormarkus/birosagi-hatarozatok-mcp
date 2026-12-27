@@ -285,6 +285,3 @@ pub fn changed_enums(catalog: &Catalog) -> Vec<&'static str> {
     .filter_map(|(name, changed)| changed.then_some(name))
     .collect()
 }
-
-#[cfg(test)]
-mod tests;

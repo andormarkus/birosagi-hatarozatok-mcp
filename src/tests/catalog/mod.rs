@@ -1,5 +1,11 @@
-use super::*;
-use parse::tests::fixture;
+mod lookup;
+mod matching;
+mod parse;
+
+use crate::catalog::CatalogStore;
+use crate::config::Settings;
+use crate::tests::fixtures::catalog;
+use std::path::PathBuf;
 
 /// A data folder of its own for one test, removed at the end.
 struct DataDir(PathBuf);
@@ -42,7 +48,7 @@ async fn an_early_call_waits_for_the_first_load() {
     let loading = store.clone();
     let load = tokio::spawn(async move {
         tokio::task::yield_now().await;
-        loading.accept(fixture()).await.unwrap();
+        loading.accept(catalog()).await.unwrap();
     });
     store.wait_for_first_load().await;
     assert!(store.get().is_some());
@@ -65,20 +71,20 @@ async fn a_much_smaller_refresh_is_rejected_and_the_copy_survives() {
     let data = DataDir::new("refresh");
     let store = data.store();
     assert!(store.get().is_none());
-    store.accept(fixture()).await.unwrap();
+    store.accept(catalog()).await.unwrap();
 
-    let mut smaller = fixture();
+    let mut smaller = catalog();
     smaller.courts.truncate(1);
     assert!(store.accept(smaller).await.is_err());
     let reloaded = data.store().get().unwrap();
-    assert_eq!(reloaded.courts, fixture().courts);
+    assert_eq!(reloaded.courts, catalog().courts);
 }
 
 #[tokio::test]
 async fn a_short_list_may_lose_a_value() {
     let store = unsaved_store();
-    store.accept(fixture()).await.unwrap();
-    let mut changed = fixture();
+    store.accept(catalog()).await.unwrap();
+    let mut changed = catalog();
     changed.ruling_types.pop();
     changed.courts.push("Új Bíróság".into());
     store.accept(changed).await.unwrap();
@@ -90,6 +96,6 @@ async fn a_short_list_may_lose_a_value() {
 #[tokio::test]
 async fn values_that_cannot_be_saved_still_count_as_refreshed() {
     let store = unsaved_store();
-    assert!(store.accept(fixture()).await.is_ok());
+    assert!(store.accept(catalog()).await.is_ok());
     assert!(store.get().is_some());
 }

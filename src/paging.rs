@@ -30,6 +30,3 @@ pub fn cut<T>(results: Vec<T>, page: u32) -> Vec<T> {
         .take(PAGE_SIZE as usize)
         .collect()
 }
-
-#[cfg(test)]
-mod tests;

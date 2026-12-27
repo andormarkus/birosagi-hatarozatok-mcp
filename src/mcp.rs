@@ -20,7 +20,7 @@ use serde_json::Value;
 use std::{sync::Arc, time::Instant};
 
 /// What `search_guide` answers.
-const GUIDE: &str = include_str!("guide.md");
+pub const GUIDE: &str = include_str!("guide.md");
 
 const INSTRUCTIONS: &str = "Search of anonymised Hungarian court rulings. Call search_guide first. For \
     \"find all\" questions, search several wordings with any_of. Find by summaries; when \
@@ -35,7 +35,7 @@ pub struct CourtRulings {
     pub catalog: CatalogStore,
 }
 
-#[tool_router]
+#[tool_router(vis = "pub")]
 impl CourtRulings {
     #[tool(
         title = "Keresési útmutató",
@@ -134,6 +134,3 @@ impl ServerHandler for CourtRulings {
         response
     }
 }
-
-#[cfg(test)]
-mod tests;

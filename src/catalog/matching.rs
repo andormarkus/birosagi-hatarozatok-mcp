@@ -85,7 +85,7 @@ pub fn suggest(values: &[String], wanted: &str, limit: usize) -> String {
     format!("Closest: {}", closest(values, wanted, limit).join(" | "))
 }
 
-fn closest<'a>(values: &'a [String], wanted: &str, limit: usize) -> Vec<&'a str> {
+pub fn closest<'a>(values: &'a [String], wanted: &str, limit: usize) -> Vec<&'a str> {
     let mut found = search(values, wanted);
     if found.is_empty() {
         let wanted = fold(wanted);
@@ -101,6 +101,3 @@ fn closest<'a>(values: &'a [String], wanted: &str, limit: usize) -> Vec<&'a str>
     found.truncate(limit);
     found
 }
-
-#[cfg(test)]
-mod tests;

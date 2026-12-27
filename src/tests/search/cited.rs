@@ -1,4 +1,5 @@
-use super::*;
+use crate::search::cited::CitedLaws;
+use std::collections::BTreeSet;
 
 const ENTRIES: [&str; 20] = [
     "2013. évi V. törvény a Polgári Törvénykönyvről 6:1000. §",

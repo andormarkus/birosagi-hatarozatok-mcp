@@ -48,6 +48,3 @@ pub fn merge(answers: &[Arc<SiteAnswer>]) -> Vec<&SiteRuling> {
     });
     ranked.into_iter().map(|(_, ruling)| ruling).collect()
 }
-
-#[cfg(test)]
-mod tests;

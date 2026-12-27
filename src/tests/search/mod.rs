@@ -1,9 +1,23 @@
-use super::*;
-use crate::catalog::parse::tests::fixture;
+mod cited;
+mod law;
+mod merge;
+mod params;
+mod response;
+
+use crate::catalog::Catalog;
+use crate::config::Settings;
+use crate::search::hints::Hints;
+use crate::search::merge::WordingTotal;
+use crate::search::params::SearchParams;
+use crate::search::request::SearchRequest;
+use crate::search::response::{SearchResult, SiteAnswer};
+use crate::search::{search, single_result};
+use crate::site::Site;
+use crate::tests::fixtures::{answer, catalog, site};
 use axum::{Json, Router, extract::State, routing::post};
-use response::tests::answer;
 use serde_json::{Value, json};
 use std::collections::HashSet;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn params(value: Value) -> SearchParams {
@@ -11,7 +25,7 @@ fn params(value: Value) -> SearchParams {
 }
 
 fn body(value: Value) -> anyhow::Result<Value> {
-    let request = SearchRequest::build(&params(value), Some(&fixture()), &Settings::default())?;
+    let request = SearchRequest::build(&params(value), Some(&catalog()), &Settings::default())?;
     Ok(serde_json::to_value(request)?)
 }
 
@@ -97,7 +111,7 @@ fn respond(params: &SearchParams, answer: SiteAnswer, catalog: &Catalog) -> Sear
         catalog: Some(catalog),
         settings: &settings,
     };
-    single_result(&answer, &hints, &crate::site::tests::site())
+    single_result(&answer, &hints, &site())
 }
 
 #[test]
@@ -106,7 +120,7 @@ fn empty_results_give_advice() {
         "text": [{"words": "berleti dij"}], "outcome": "helybenhag",
         "subject": "Adóügyek/Helyi adók"
     }));
-    let hints = respond(&params, nothing(), &fixture()).hints.join("\n");
+    let hints = respond(&params, nothing(), &catalog()).hints.join("\n");
     for expected in [
         "accent-sensitive",
         "exact wording",
@@ -126,7 +140,7 @@ fn nothing() -> SiteAnswer {
 
 #[test]
 fn a_single_filter_without_hits_still_gets_a_hint() {
-    let catalog = fixture();
+    let catalog = catalog();
     for call in [
         json!({"eu_law": "GDPR"}),
         json!({"text": [{"words": "sérelemdíj"}]}),
@@ -140,7 +154,7 @@ fn a_single_filter_without_hits_still_gets_a_hint() {
 
 #[test]
 fn spellings_the_site_counts_apart_are_named() {
-    let mut catalog = fixture();
+    let mut catalog = catalog();
     catalog.authorities = ["Járási Hivatal", "járási hivatal", "Járási  Hivatal "]
         .map(String::from)
         .to_vec();
@@ -168,7 +182,7 @@ fn spellings_the_site_counts_apart_are_named() {
 fn hints_for(call: Value, count: u32) -> Vec<String> {
     let mut found = answer();
     found.count = count;
-    respond(&params(call), found, &fixture()).hints
+    respond(&params(call), found, &catalog()).hints
 }
 
 #[test]
@@ -210,7 +224,7 @@ fn empty_wordings_are_named_before_more_pages() {
             total,
         })
         .collect();
-    let catalog = fixture();
+    let catalog = catalog();
     let hints = |call: Value, total| {
         let params = params(call);
         let settings = Settings::default();
@@ -238,7 +252,7 @@ fn empty_wordings_are_named_before_more_pages() {
 fn a_capped_total_is_reported_and_laws_are_added_on_request() {
     let mut capped = answer();
     capped.count = 10_000;
-    let catalog = fixture();
+    let catalog = catalog();
     let result = respond(&params(json!({"include_laws": true})), capped, &catalog);
     assert!(result.total_is_capped && result.has_more);
     assert!(result.rulings.iter().all(|ruling| !ruling.laws.is_empty()));
@@ -253,7 +267,7 @@ async fn live_search_finds_rulings() {
     let settings = Settings::default();
     let site = Site::new(&settings).unwrap();
     let params = params(json!({"text": [{"words": "sérelemdíj"}], "court": "Kúria"}));
-    let result = search(&params, &site, Some(&fixture()), &settings)
+    let result = search(&params, &site, Some(&catalog()), &settings)
         .await
         .unwrap();
     assert!(result.total > 0 && result.rulings[0].court == "Kúria");

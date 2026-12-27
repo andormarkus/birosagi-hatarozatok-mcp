@@ -1,4 +1,4 @@
-use super::*;
+use crate::Mode;
 
 #[test]
 fn only_stdio_is_a_known_argument() {

@@ -145,7 +145,7 @@ impl Catalog {
     }
 
     /// The common law meant, `None` if the citation is not among the common ones.
-    fn find_law(&self, wanted: &str, limit: usize) -> anyhow::Result<Option<&Law>> {
+    pub fn find_law(&self, wanted: &str, limit: usize) -> anyhow::Result<Option<&Law>> {
         let wanted = matching::fold(wanted);
         ensure!(
             !wanted.is_empty(),
@@ -240,6 +240,3 @@ impl Catalog {
         Ok(Some(value.to_string()))
     }
 }
-
-#[cfg(test)]
-mod tests;

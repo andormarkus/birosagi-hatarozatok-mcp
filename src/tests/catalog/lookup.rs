@@ -1,5 +1,6 @@
-use super::*;
-use crate::catalog::parse::tests::fixture;
+use crate::catalog::lookup::{Filter, Lookup, LookupParams};
+use crate::config::Settings;
+use crate::tests::fixtures::catalog;
 
 fn lookup(filter: Filter, query: Option<&str>, parent: Option<&str>) -> Lookup {
     let params = LookupParams {
@@ -8,7 +9,7 @@ fn lookup(filter: Filter, query: Option<&str>, parent: Option<&str>) -> Lookup {
         parent: parent.map(String::from),
         page: None,
     };
-    fixture().lookup(&params, &Settings::default()).unwrap()
+    catalog().lookup(&params, &Settings::default()).unwrap()
 }
 
 #[test]
@@ -57,7 +58,7 @@ fn a_query_and_a_parent_narrow_together() {
 
 #[test]
 fn every_list_is_read_in_pages_of_25() {
-    let mut catalog = fixture();
+    let mut catalog = catalog();
     catalog.subjects = (0..60).map(|n| format!("Tárgy {n:02}")).collect();
     let page = |page| {
         let params = LookupParams {

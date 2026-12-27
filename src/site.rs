@@ -23,20 +23,28 @@ const QUERY: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'~');
 
 /// Recent search answers, so that paging through a merged search stays consistent.
-struct AnswerCache {
+pub struct AnswerCache {
     ttl: Duration,
     capacity: usize,
     entries: StdMutex<HashMap<String, (Instant, Arc<SiteAnswer>)>>,
 }
 
 impl AnswerCache {
-    fn get(&self, request: &str) -> Option<Arc<SiteAnswer>> {
+    pub fn new(ttl: Duration, capacity: usize) -> Self {
+        Self {
+            ttl,
+            capacity,
+            entries: StdMutex::default(),
+        }
+    }
+
+    pub fn get(&self, request: &str) -> Option<Arc<SiteAnswer>> {
         let entries = self.entries.lock().expect("cache lock");
         let (stored, answer) = entries.get(request)?;
         (stored.elapsed() < self.ttl).then(|| answer.clone())
     }
 
-    fn put(&self, request: String, answer: Arc<SiteAnswer>) {
+    pub fn put(&self, request: String, answer: Arc<SiteAnswer>) {
         let mut entries = self.entries.lock().expect("cache lock");
         entries.retain(|_, (stored, _)| stored.elapsed() < self.ttl);
         entries.insert(request, (Instant::now(), answer));
@@ -72,11 +80,10 @@ impl Site {
             base_url: settings.base_url.trim_end_matches('/').to_string(),
             pause: settings.request_pause(),
             last_request: Arc::default(),
-            answers: Arc::new(AnswerCache {
-                ttl: Duration::from_secs(settings.search_cache_secs),
-                capacity: settings.search_cache_entries,
-                entries: StdMutex::default(),
-            }),
+            answers: Arc::new(AnswerCache::new(
+                Duration::from_secs(settings.search_cache_secs),
+                settings.search_cache_entries,
+            )),
         })
     }
 
@@ -150,6 +157,3 @@ impl Site {
         Ok(response.bytes().await?.to_vec())
     }
 }
-
-#[cfg(test)]
-pub mod tests;

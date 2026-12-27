@@ -1,4 +1,6 @@
-use super::*;
+use crate::search::merge::{merge, wordings};
+use crate::search::response::{SiteAnswer, SiteRuling};
+use std::sync::Arc;
 
 fn answer(rulings: &[(&str, &str)]) -> Arc<SiteAnswer> {
     let list = rulings
