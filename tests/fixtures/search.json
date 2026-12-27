@@ -1,0 +1,59 @@
+{
+ "AzonositoFormatNotValid": false,
+ "List": [
+  {
+   "Azonosito": "Kpk.39341/2022/4",
+   "MeghozoBirosag": "Kúria",
+   "Kollegium": "közigazgatási",
+   "JogTerulet": "közigazgatási jog",
+   "KapcsolodoHatarozatok": null,
+   "Jogszabalyhelyek": "2016. évi CXXX. törvény a polgári perrendtartásról 427. § (2) - 2022-04-11;</br>2016. évi CXXX. törvény a polgári perrendtartásról 428. § (2);</br>2016. évi CXXX. törvény a polgári perrendtartásról 407. § (1) - 2022-04-11;</br>(2011. április 25.) Magyarország Alaptörvénye IX. cikk (1) - 2022-04-11;</br>2016. évi CXXX. törvény a polgári perrendtartásról 427. § (1);</br>2016. évi CXXX. törvény a polgári perrendtartásról 428. § (1)",
+   "HatarozatEve": 2022,
+   "Szoveg": "jogsértéstől, elégtétel adására és 1.000.000 forint <strong>sérelemdíj</strong> kötelezését.\r\n[4]          Az elsőfokú bíróság;</br>jogsértéstől, elégtétel adására és 200.000 forint <strong>sérelemdíj</strong> fizetésére kötelezte. Ezt meghaladóan az elsőfokú",
+   "Rezume": "Az Alkotmánybíróság IV/3954-12/2021. számú határozatából eredő feladatok meghatározása (tényállás és értékítélet elhatárolása közszereplők közötti diskurzus során)\r\n",
+   "RezumeSzovegKornyezet": null,
+   "EgyediAzonosito": "K-KJ-2022-433",
+   "IndexelesIdeje": "2022-04-14T08:49:03.3163868+02:00",
+   "NemHivatkozhatoSzoveg": null,
+   "IndexId": "8ebafda0-2330-4046-94f8-9e4302ddcb16",
+   "DownloadLink": null
+  },
+  {
+   "Azonosito": "Kpkf.39105/2022/4",
+   "MeghozoBirosag": "Kúria",
+   "Kollegium": "közigazgatási",
+   "JogTerulet": "közigazgatási jog",
+   "KapcsolodoHatarozatok": null,
+   "Jogszabalyhelyek": "2017. évi I. törvény a közigazgatási perrendtartásról 114. § (1);</br>2017. évi I. törvény a közigazgatási perrendtartásról 99. § (3);</br>(2011. április 25.) Magyarország Alaptörvénye XII. cikk;</br>2016. évi CXXX. törvény a polgári perrendtartásról 104. § (1) - 2022-02-16;</br>2016. évi CXXX. törvény a polgári perrendtartásról 99. § (3) - 2022-02-16;</br>2017. évi I. törvény a közigazgatási perrendtartásról 104. § (1)",
+   "HatarozatEve": 2022,
+   "Szoveg": "ellátásban. A felperes a fentiek alapján az alperes <strong>sérelemdíj</strong> megfizetésére kötelezését kérte a bíróságtól",
+   "Rezume": "Fellebbezés visszautasítása a fellebbezést megalapozó jogszabálysértés megjelölésének hiánya miatt.\r\n",
+   "RezumeSzovegKornyezet": null,
+   "EgyediAzonosito": "K-KJ-2022-343",
+   "IndexelesIdeje": "2022-03-30T15:16:24.3450167+02:00",
+   "NemHivatkozhatoSzoveg": null,
+   "IndexId": "8db7d60d-7d46-4209-afb7-6b197af1964f",
+   "DownloadLink": null
+  },
+  {
+   "Azonosito": "Kpkf.45194/2022/2",
+   "MeghozoBirosag": "Kúria",
+   "Kollegium": "közigazgatási",
+   "JogTerulet": "közigazgatási jog",
+   "KapcsolodoHatarozatok": null,
+   "Jogszabalyhelyek": "2017. évi I. törvény a közigazgatási perrendtartásról 108. § (1);</br>1990. évi XCIII. törvény az illetékekről 57. § (1);</br>2017. évi I. törvény a közigazgatási perrendtartásról 46. § (1);</br>2017. évi I. törvény a közigazgatási perrendtartásról 116. §;</br>2016. évi CXXX. törvény a polgári perrendtartásról 316. § (3);</br>2017. évi I. törvény a közigazgatási perrendtartásról 100. § (2) - 2022-06-15",
+   "HatarozatEve": 2022,
+   "Szoveg": "ellátásának összegszerű megállapítására, kártérítés, <strong>sérelemdíj</strong> elbírálására nincs lehetőség. Másfelöl mivel",
+   "Rezume": "A felperes olyan jogszabálysértésre hivatkozott, amelyet a Kúria nem vizsgálhatott, mivel a felperes keresetlevele nem felelt meg a Kp. 37. § (1) bekezdésében foglalt követelményeknek, amelynek hiányában az ügy érdemére tartozó kifogások vizsgálatára és elbírálására nincs lehetőség.\r\n",
+   "RezumeSzovegKornyezet": null,
+   "EgyediAzonosito": "K-KJ-2022-825",
+   "IndexelesIdeje": "2022-07-08T10:23:52.6762153+02:00",
+   "NemHivatkozhatoSzoveg": null,
+   "IndexId": "2104dded-743f-4fde-9d94-1739156c0923",
+   "DownloadLink": null
+  }
+ ],
+ "Count": 1427,
+ "Success": true,
+ "Message": null
+}

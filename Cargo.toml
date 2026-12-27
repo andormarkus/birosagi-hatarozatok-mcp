@@ -1,0 +1,30 @@
+[package]
+name = "birosagi-hatarozatok-mcp"
+version = "0.1.0"
+edition = "2024"
+description = "MCP server to search anonymised Hungarian court rulings"
+repository = "https://github.com/andormarkus/birosagi-hatarozatok-mcp"
+license-file = "LICENSE"
+publish = false
+
+[dependencies]
+anyhow = "1"
+axum = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots-no-provider", "json", "gzip"] }
+rmcp = { version = "3.17", features = ["server", "macros", "transport-io", "transport-streamable-http-server"] }
+schemars = "1"
+scraper = "0.24"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
+envy = "0.4"
+percent-encoding = "2"
+regex = "1"
+strsim = "0.11"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time", "fs"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[profile.release]
+lto = true
+strip = true
